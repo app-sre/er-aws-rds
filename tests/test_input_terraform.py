@@ -165,7 +165,7 @@ def test_unset_allocated_storage_is_omitted_from_terraform_serialization(
 
 
 @pytest.mark.parametrize(
-    ("instance_config", "resource_db_name"),
+    ("instance_config", "default_output"),
     [
         pytest.param({}, "configured_database", id="standalone"),
         pytest.param(
@@ -184,30 +184,29 @@ def test_unset_allocated_storage_is_omitted_from_terraform_serialization(
     ],
 )
 @pytest.mark.parametrize(
-    ("output_config", "expected_output"),
+    "output_override",
     [
-        pytest.param({}, "configured_database", id="name"),
-        pytest.param(
-            {"output_resource_db_name": "published_database"},
-            "published_database",
-            id="override",
-        ),
+        pytest.param(None, id="default"),
+        pytest.param("published_database", id="override"),
     ],
 )
 def test_database_name_is_published_for_standalone_instances_and_replicas(
     instance_config: dict,
-    resource_db_name: str | None,
-    output_config: dict[str, str],
-    expected_output: str,
+    default_output: str | None,
+    output_override: str | None,
 ) -> None:
-    """Publish the configured name and pass it to AWS only for new primary instances."""
+    """Keep the inherited replica name unless an explicit override is supplied."""
     model = input_object({
-        "data": {"name": "configured_database", **instance_config, **output_config}
+        "data": {
+            "name": "configured_database",
+            "output_resource_db_name": output_override,
+            **instance_config,
+        }
     })
     tf_vars = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
 
-    assert tf_vars["output_resource_db_name"] == expected_output
-    assert tf_vars["rds_instance"].get("db_name") == resource_db_name
+    assert tf_vars.get("output_resource_db_name") == (output_override or default_output)
+    assert tf_vars["rds_instance"].get("db_name") == default_output
 
 
 @pytest.mark.parametrize(
@@ -257,3 +256,26 @@ def test_snapshot_restore_database_name_is_output_only(
         assert "engine" not in tf_vars["rds_instance"]
     else:
         assert tf_vars["rds_instance"]["engine"] == engine
+
+
+@pytest.mark.parametrize("engine", ["oracle-ee", "sqlserver-se"])
+@pytest.mark.parametrize("output_override", [None, "published_database"])
+def test_supported_snapshot_restore_passes_database_name_to_aws(
+    engine: str, output_override: str | None
+) -> None:
+    """Use db_name for the restore and allow a separate published name."""
+    model = input_object({
+        "data": {
+            "snapshot_identifier": "test-snapshot",
+            "engine": engine,
+            "name": None,
+            "db_name": "restored_database",
+            "output_resource_db_name": output_override,
+        }
+    })
+    tf_vars = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
+
+    assert tf_vars["rds_instance"]["db_name"] == "restored_database"
+    assert tf_vars["output_resource_db_name"] == (
+        output_override or "restored_database"
+    )
