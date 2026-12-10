@@ -7,7 +7,7 @@ output "db_port" {
 }
 
 output "db_name" {
-  description = "Database name to publish to consumers. Snapshot restores supply the name through output_resource_db_name."
+  description = "Database name to publish to consumers."
   value       = coalesce(var.output_resource_db_name, aws_db_instance.this.db_name)
 }
 

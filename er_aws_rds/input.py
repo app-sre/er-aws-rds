@@ -114,7 +114,7 @@ class RdsAppInterface(BaseModel):
     Terraform aws_db_instance object.
     """
 
-    # Name is deprecated. db_name is included as a computed_field
+    # Module input for the database name.
     name: str | None = Field(
         max_length=63, pattern=r"^[a-zA-Z][a-zA-Z0-9_]+$", exclude=True, default=None
     )
@@ -232,17 +232,14 @@ class Rds(RdsAppInterface):
 
         engine is not removed because it's needed in the plan validation.
         """
-        if (
-            self.snapshot_identifier
-            and not (self.output_resource_db_name or "").strip()
-        ):
-            if self.name is None:
+        if not (self.output_resource_db_name or "").strip():
+            self.output_resource_db_name = self.name
+            if self.snapshot_identifier and self.output_resource_db_name is None:
                 raise ValueError(
                     "snapshot restores require name or output_resource_db_name"
                 )
-            self.output_resource_db_name = self.name
 
-        if self.replica_source or self.replicate_source_db or self.snapshot_identifier:
+        if self.is_read_replica or self.snapshot_identifier:
             self.username = None
             self.password = None
             self.name = None
@@ -477,10 +474,10 @@ class TerraformModuleData(BaseModel):
         """The db_instance variable"""
         data = self.ai_input.data
         excluded = set()
-        if data.snapshot_identifier:
+        if data.is_read_replica or data.snapshot_identifier:
             excluded.add("db_name")
-            if "engine" not in data.model_fields_set:
-                excluded.add("engine")
+        if data.snapshot_identifier and "engine" not in data.model_fields_set:
+            excluded.add("engine")
         return data.model_dump(exclude=excluded, exclude_none=True)
 
     @computed_field
