@@ -473,6 +473,43 @@ def test_run_refuses_blue_green_enable_when_replica_deletion_protection(
     mock_aws_api.create_blue_green_deployment.assert_not_called()
 
 
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_run_noop_cleanup_not_failed_by_protected_replica(
+    mock_aws_api: Mock,
+    *,
+    dry_run: bool,
+) -> None:
+    """Test a no-op cleanup routes to NO_OP even if the source has a deletion-protected read replica.
+
+    Delete without switchover never enables anything, so the create-only
+    replica guard must not fail it before routing.
+    """
+    setup_aws_api_side_effects(
+        mock_aws_api,
+        get_db_instance=[
+            REPLICA_SOURCE_INSTANCE,
+            DELETION_PROTECTED_REPLICA_INSTANCE,
+        ],
+        get_blue_green_deployment=[None],
+        get_blue_green_deployment_valid_upgrade_targets=[DEFAULT_VALID_UPGRADE_TARGETS],
+        get_db_parameters=[DEFAULT_SOURCE_DB_PARAMETERS],
+    )
+    manager = BlueGreenDeploymentManager(
+        aws_api=mock_aws_api,
+        app_interface_input=input_object(
+            build_blue_green_deployment_data(
+                enabled=True, switchover=False, delete=True, target={}
+            )
+        ),
+        dry_run=dry_run,
+    )
+
+    state = manager.run()
+
+    assert state == State.NO_OP
+    mock_aws_api.create_blue_green_deployment.assert_not_called()
+
+
 @pytest.mark.parametrize(
     ("dry_run", "expected_state"),
     [

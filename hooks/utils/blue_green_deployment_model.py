@@ -134,7 +134,13 @@ class BlueGreenDeploymentModel(BaseModel):
 
         The manager only fetches read replicas when no Blue/Green Deployment
         exists yet, so the list is empty otherwise.
+
+        Only checked when INIT would actually create: a no-op cleanup
+        (delete with no switchover or no changes) never enables anything,
+        so a protected replica must not fail it before routing.
         """
+        if not self._init_would_create():
+            return self
         protected_replicas = sorted(
             replica["DBInstanceIdentifier"]
             for replica in self.read_replica_db_instances
@@ -378,6 +384,18 @@ class BlueGreenDeploymentModel(BaseModel):
             if value is not None
         )
 
+    def _init_would_create(self) -> bool:
+        """Whether the INIT state would route to an actual create.
+
+        A cleanup that would not create anything (delete with no switchover,
+        or delete with no changes) routes to NoOpAction instead; routing and
+        the creation validations must agree on that predicate so a no-op
+        cleanup is not failed by create-only validation.
+        """
+        return not (
+            self.config.delete and (not self.config.switchover or self._no_changes())
+        )
+
     @cached_property
     def _state_graph(
         self,
@@ -461,12 +479,12 @@ class BlueGreenDeploymentModel(BaseModel):
         }
 
     def _route_init(self) -> BaseAction | None:
+        if not self._init_would_create():
+            return NoOpAction(next_state=State.NO_OP)
         target = self.config.target or BlueGreenDeploymentTarget()
         parameter_group_name = (
             target.parameter_group.name if target.parameter_group else None
         )
-        if self.config.delete and (not self.config.switchover or self._no_changes()):
-            return NoOpAction(next_state=State.NO_OP)
         assert self.db_instance
         return CreateAction(
             type=ActionType.CREATE,
