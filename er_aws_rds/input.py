@@ -223,7 +223,7 @@ class Rds(RdsAppInterface):
     @model_validator(mode="after")
     def unset_replica_or_snapshot_not_allowed_attrs(self) -> Self:
         """
-        Some attributes are not allowed if the instance is a read replica or is created from a snapshot.
+        Credentials are inherited if the instance is a read replica or is created from a snapshot.
 
         Read replicas initially inherit their allocated storage from the source
         instance, but Terraform can use the configured value for subsequent
@@ -232,10 +232,17 @@ class Rds(RdsAppInterface):
 
         engine is not removed because it's needed in the plan validation.
         """
-        if self.replica_source or self.replicate_source_db or self.snapshot_identifier:
+        if self.replica_source or self.replicate_source_db:
             self.username = None
             self.password = None
             self.name = None
+        elif self.snapshot_identifier:
+            self.username = None
+            self.password = None
+            if not self.name and not self.output_resource_db_name:
+                raise ValueError(
+                    "snapshot_identifier requires name or output_resource_db_name"
+                )
         return self
 
     @model_validator(mode="after")

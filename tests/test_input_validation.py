@@ -432,15 +432,48 @@ def test_allocated_storage_is_preserved_for_read_replicas(
 
 
 def test_allocated_storage_is_preserved_for_snapshot_restore() -> None:
-    """Keep explicitly configured storage for snapshot restores."""
+    """Keep storage and database name for snapshot restores."""
     model = AppInterfaceInput.model_validate(
-        input_data({"data": {"snapshot_identifier": "test-snapshot"}})
+        input_data({
+            "data": {"snapshot_identifier": "test-snapshot", "name": "postgres"}
+        })
     )
 
     assert model.data.allocated_storage == 20
     assert model.data.username is None
     assert model.data.password is None
+    assert model.data.name == "postgres"
+
+
+def test_snapshot_restore_accepts_output_resource_db_name() -> None:
+    """Use an output override for a snapshot's inherited database name."""
+    mod_input = input_data({
+        "data": {
+            "snapshot_identifier": "test-snapshot",
+            "output_resource_db_name": "restored-db",
+            "name": None,
+        }
+    })
+
+    model = AppInterfaceInput.model_validate(mod_input)
+
     assert model.data.name is None
+    assert model.data.output_resource_db_name == "restored-db"
+    assert model.data.username is None
+    assert model.data.password is None
+
+
+def test_snapshot_restore_requires_a_database_name_output() -> None:
+    """Reject snapshot restores whose database name output cannot be resolved."""
+    mod_input = input_data({
+        "data": {"snapshot_identifier": "test-snapshot", "name": None}
+    })
+
+    with pytest.raises(
+        ValidationError,
+        match="snapshot_identifier requires name or output_resource_db_name",
+    ):
+        AppInterfaceInput.model_validate(mod_input)
 
 
 @pytest.mark.parametrize(
@@ -451,7 +484,7 @@ def test_allocated_storage_is_preserved_for_snapshot_restore() -> None:
             id="replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {"snapshot_identifier": "test-snapshot", "name": "postgres"},
             id="snapshot",
         ),
     ],
@@ -473,7 +506,7 @@ def test_null_allocated_storage_remains_unmanaged(source_config: dict) -> None:
             id="replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {"snapshot_identifier": "test-snapshot", "name": "postgres"},
             id="snapshot",
         ),
     ],
