@@ -165,6 +165,52 @@ def test_unset_allocated_storage_is_omitted_from_terraform_serialization(
 
 
 @pytest.mark.parametrize(
+    ("instance_config", "resource_db_name"),
+    [
+        pytest.param({}, "configured_database", id="standalone"),
+        pytest.param(
+            {"replicate_source_db": "source", "db_name": "must_not_be_sent"},
+            None,
+            id="direct-replica",
+        ),
+        pytest.param(
+            {
+                "replica_source": {"identifier": "source", "region": "us-east-1"},
+                "db_name": "must_not_be_sent",
+            },
+            None,
+            id="replica-source",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("output_config", "expected_output"),
+    [
+        pytest.param({}, "configured_database", id="name"),
+        pytest.param(
+            {"output_resource_db_name": "published_database"},
+            "published_database",
+            id="override",
+        ),
+    ],
+)
+def test_database_name_is_published_for_standalone_instances_and_replicas(
+    instance_config: dict,
+    resource_db_name: str | None,
+    output_config: dict[str, str],
+    expected_output: str,
+) -> None:
+    """Publish the configured name and pass it to AWS only for new primary instances."""
+    model = input_object({
+        "data": {"name": "configured_database", **instance_config, **output_config}
+    })
+    tf_vars = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
+
+    assert tf_vars["output_resource_db_name"] == expected_output
+    assert tf_vars["rds_instance"].get("db_name") == resource_db_name
+
+
+@pytest.mark.parametrize(
     "engine",
     [
         pytest.param(None, id="unset-engine"),

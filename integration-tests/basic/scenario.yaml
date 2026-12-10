@@ -15,6 +15,7 @@ steps:
       exit_code: 0
       log_contains:
         - "Apply complete!"
+        - 'db_name = "postgres"'
       log_not_contains:
         - "Error:"
 

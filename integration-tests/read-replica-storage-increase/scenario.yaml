@@ -9,6 +9,8 @@ base_input: integration-tests/read-replica-storage-increase/base_input.json
 
 steps:
   - name: create read replica
+    input:
+      db_name: must_not_be_sent
     action: Apply
     dry_run: false
     timeout_seconds: 3600
@@ -16,6 +18,7 @@ steps:
       exit_code: 0
       log_contains:
         - "Apply complete!"
+        - 'db_name = "postgres"'
       log_not_contains:
         - "Error:"
 
