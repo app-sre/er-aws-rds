@@ -230,6 +230,9 @@ class Rds(RdsAppInterface):
         storage updates. Snapshot restores can apply the configured storage
         after the restore completes.
 
+        The AWS provider does not return a usable db_name for MySQL or
+        PostgreSQL snapshot restores, so their output needs an explicit override.
+
         engine is not removed because it's needed in the plan validation.
         """
         if self.replica_source or self.replicate_source_db or self.snapshot_identifier:

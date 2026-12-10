@@ -449,11 +449,13 @@ def test_allocated_storage_is_preserved_for_snapshot_restore() -> None:
     assert model.data.output_resource_db_name == "postgres"
 
 
-def test_snapshot_restore_accepts_output_resource_db_name() -> None:
+@pytest.mark.parametrize("engine", ["postgres", "mysql"])
+def test_snapshot_restore_accepts_output_resource_db_name(*, engine: str) -> None:
     """Use an output override for a snapshot's inherited database name."""
     mod_input = input_data({
         "data": {
             "snapshot_identifier": "test-snapshot",
+            "engine": engine,
             "output_resource_db_name": "restored-db",
             "name": None,
         }
@@ -467,10 +469,15 @@ def test_snapshot_restore_accepts_output_resource_db_name() -> None:
     assert model.data.password is None
 
 
-def test_snapshot_restore_requires_a_database_name_output() -> None:
+@pytest.mark.parametrize("engine", ["postgres", "mysql"])
+def test_snapshot_restore_requires_a_database_name_output(*, engine: str) -> None:
     """Reject snapshot restores whose database name output cannot be resolved."""
     mod_input = input_data({
-        "data": {"snapshot_identifier": "test-snapshot", "name": None}
+        "data": {
+            "snapshot_identifier": "test-snapshot",
+            "engine": engine,
+            "name": None,
+        }
     })
 
     with pytest.raises(
