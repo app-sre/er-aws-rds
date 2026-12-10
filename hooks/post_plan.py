@@ -120,6 +120,12 @@ class RDSPlanValidator:
         for u in self.aws_db_instance_creations:
             if not u.change or not u.change.after:
                 continue
+            if (
+                self.input.data.snapshot_identifier
+                and self.input.data.engine_version is None
+            ):
+                # RDS inherits the version from the snapshot at restore time.
+                continue
             engine = self.input.data.engine
             version = u.change.after["engine_version"]
             if not self.aws_api.is_rds_engine_version_available(

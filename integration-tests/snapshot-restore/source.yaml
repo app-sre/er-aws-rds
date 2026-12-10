@@ -1,0 +1,30 @@
+name: rds-snapshot-restore-source
+description: Create a source database and keep its final snapshot for the restore scenarios.
+
+base_input: integration-tests/basic/base_input.json
+
+steps:
+  - name: create source database
+    input:
+      name: snapshot_database
+      skip_final_snapshot: false
+      final_snapshot_identifier: "{{run_id}}"
+    action: Apply
+    timeout_seconds: 3600
+    expect:
+      exit_code: 0
+      log_contains:
+        - "Apply complete!"
+        - 'db_name = "snapshot_database"'
+
+cleanup:
+  name: destroy source database and retain snapshot
+  input:
+    skip_final_snapshot: false
+    final_snapshot_identifier: "{{run_id}}"
+  action: Destroy
+  timeout_seconds: 3600
+  expect:
+    exit_code: 0
+    log_contains:
+      - "Destroy complete!"
