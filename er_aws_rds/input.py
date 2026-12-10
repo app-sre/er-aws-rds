@@ -133,7 +133,7 @@ class RdsAppInterface(BaseModel):
         default=None, exclude=True
     )
     data_classification: DataClassification | None = Field(default=None, exclude=True)
-    # This value is use to override the db_name set in the outputs
+    # The name to publish in the db_name output.
     output_resource_db_name: str | None = Field(default=None, exclude=True)
     # Output_resource_name is redundant
     output_resource_name: str | None = Field(default=None, exclude=True)
@@ -232,6 +232,16 @@ class Rds(RdsAppInterface):
 
         engine is not removed because it's needed in the plan validation.
         """
+        if (
+            self.snapshot_identifier
+            and not (self.output_resource_db_name or "").strip()
+        ):
+            if self.name is None:
+                raise ValueError(
+                    "snapshot restores require name or output_resource_db_name"
+                )
+            self.output_resource_db_name = self.name
+
         if self.replica_source or self.replicate_source_db or self.snapshot_identifier:
             self.username = None
             self.password = None
@@ -463,9 +473,15 @@ class TerraformModuleData(BaseModel):
     ai_input: AppInterfaceInput = Field(exclude=True)
 
     @computed_field
-    def rds_instance(self) -> Rds | None:
+    def rds_instance(self) -> dict[str, Any]:
         """The db_instance variable"""
-        return self.ai_input.data
+        data = self.ai_input.data
+        excluded = set()
+        if data.snapshot_identifier:
+            excluded.add("db_name")
+            if "engine" not in data.model_fields_set:
+                excluded.add("engine")
+        return data.model_dump(exclude=excluded, exclude_none=True)
 
     @computed_field
     def output_resource_db_name(self) -> str | None:

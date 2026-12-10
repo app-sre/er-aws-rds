@@ -70,6 +70,28 @@ def test_validate_desired_version(
     assert errors == expected_errors
 
 
+def test_validate_snapshot_restore_with_inherited_version(
+    new_instance_plan: dict[str, Any],
+    mock_aws_api: Mock,
+) -> None:
+    """Allow a restore when the snapshot supplies the engine version."""
+    change = new_instance_plan["resource_changes"][0]["change"]
+    del change["after"]["engine_version"]
+    change["after_unknown"] = {"engine_version": True}
+
+    app_input = input_object({
+        "data": {
+            "snapshot_identifier": "test-snapshot",
+            "output_resource_db_name": "snapshot_database",
+            "engine_version": None,
+        }
+    })
+    validator = RDSPlanValidator(Plan.model_validate(new_instance_plan), app_input)
+
+    assert validator.validate() == []
+    mock_aws_api.return_value.is_rds_engine_version_available.assert_not_called()
+
+
 def test_validate_deletion_protection_not_enabled_on_destroy() -> None:
     """Test instance deletion protection is not set when destroying the instance"""
     plan = Plan.model_validate(

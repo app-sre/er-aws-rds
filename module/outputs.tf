@@ -7,7 +7,8 @@ output "db_port" {
 }
 
 output "db_name" {
-  value = coalesce(var.output_resource_db_name, aws_db_instance.this.db_name)
+  description = "Database name to publish to consumers. Snapshot restores supply the name through output_resource_db_name."
+  value       = coalesce(var.output_resource_db_name, aws_db_instance.this.db_name)
 }
 
 # Conditional CA Cert output

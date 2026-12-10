@@ -66,6 +66,12 @@ Export to current shell
 export $(cat .env | xargs)
 ```
 
+### Restore from a snapshot
+
+When setting `snapshot_identifier`, set `name` to the name of the database in
+that snapshot. ERv2 uses it as the published `db_name`. You can set
+`output_resource_db_name` to override the published name.
+
 ### Integration tests
 
 See [integration-tests/README.md](integration-tests/README.md) for scenario
