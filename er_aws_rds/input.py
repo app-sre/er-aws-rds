@@ -402,7 +402,7 @@ class Rds(RdsAppInterface):
                     "has blue_green_deployment enabled. Set "
                     "deletion_protection: false on the replica and wait for it "
                     "to be applied before enabling blue_green_deployment on "
-                    "the source (two separate MRs). See APPSRE-15756."
+                    "the source (two separate MRs)."
                 )
             if self.region != self.replica_source.region:
                 raise ValueError(

@@ -62,6 +62,15 @@ steps:
 
   - name: disable deletion protection on read replica
     input:
+      identifier: "{{run_id}}-replica"
+      output_prefix: "{{run_id}}-replica-rds"
+      allow_major_version_upgrade: false
+      replica_source:
+        blue_green_deployment: null
+        identifier: "{{run_id}}"
+        region: us-east-1
+      parameter_group: null
+      blue_green_deployment: null
       deletion_protection: false
     action: Apply
     dry_run: false
@@ -76,6 +85,15 @@ steps:
 cleanup:
   name: destroy read replica
   input:
+    identifier: "{{run_id}}-replica"
+    output_prefix: "{{run_id}}-replica-rds"
+    allow_major_version_upgrade: false
+    replica_source:
+      blue_green_deployment: null
+      identifier: "{{run_id}}"
+      region: us-east-1
+    parameter_group: null
+    blue_green_deployment: null
     deletion_protection: false
   action: Destroy
   dry_run: false
