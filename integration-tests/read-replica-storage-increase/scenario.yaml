@@ -11,6 +11,7 @@ steps:
   - name: create read replica
     input:
       db_name: must_not_be_sent
+      name: must_not_be_published
     action: Apply
     dry_run: false
     timeout_seconds: 3600
