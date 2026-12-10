@@ -432,17 +432,21 @@ def test_allocated_storage_is_preserved_for_read_replicas(
 
 
 def test_allocated_storage_is_preserved_for_snapshot_restore() -> None:
-    """Keep storage and database name for snapshot restores."""
+    """Keep storage for snapshot restores while inheriting their identity."""
     model = AppInterfaceInput.model_validate(
         input_data({
-            "data": {"snapshot_identifier": "test-snapshot", "name": "postgres"}
+            "data": {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "postgres",
+            }
         })
     )
 
     assert model.data.allocated_storage == 20
     assert model.data.username is None
     assert model.data.password is None
-    assert model.data.name == "postgres"
+    assert model.data.name is None
+    assert model.data.output_resource_db_name == "postgres"
 
 
 def test_snapshot_restore_accepts_output_resource_db_name() -> None:
@@ -471,7 +475,7 @@ def test_snapshot_restore_requires_a_database_name_output() -> None:
 
     with pytest.raises(
         ValidationError,
-        match="snapshot_identifier requires name or output_resource_db_name",
+        match="snapshot_identifier requires output_resource_db_name",
     ):
         AppInterfaceInput.model_validate(mod_input)
 
@@ -484,7 +488,10 @@ def test_snapshot_restore_requires_a_database_name_output() -> None:
             id="replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot", "name": "postgres"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "postgres",
+            },
             id="snapshot",
         ),
     ],
@@ -506,7 +513,10 @@ def test_null_allocated_storage_remains_unmanaged(source_config: dict) -> None:
             id="replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot", "name": "postgres"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "postgres",
+            },
             id="snapshot",
         ),
     ],

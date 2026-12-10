@@ -100,7 +100,10 @@ def test_parameter_groups_when_blue_green_deployment_has_duplicate() -> None:
             id="cross-region-replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "postgres",
+            },
             id="snapshot-restore",
         ),
     ],
@@ -113,16 +116,6 @@ def test_allocated_storage_is_serialized_for_replica_and_snapshot(
     tf_model = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
 
     assert tf_model["rds_instance"]["allocated_storage"] == 20
-
-
-def test_snapshot_restore_name_is_serialized_as_db_name() -> None:
-    """Serialize the configured database name for snapshot restores."""
-    model = input_object({
-        "data": {"snapshot_identifier": "test-snapshot", "name": "postgres"}
-    })
-    tf_model = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
-
-    assert tf_model["rds_instance"]["db_name"] == "postgres"
 
 
 def test_snapshot_restore_output_resource_db_name_is_serialized() -> None:
@@ -158,11 +151,15 @@ def test_snapshot_restore_output_resource_db_name_is_serialized() -> None:
             {
                 "snapshot_identifier": "test-snapshot",
                 "allocated_storage": None,
+                "output_resource_db_name": "postgres",
             },
             id="snapshot-null",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "postgres",
+            },
             id="snapshot",
         ),
     ],
