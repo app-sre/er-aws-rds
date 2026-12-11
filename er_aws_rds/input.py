@@ -199,17 +199,6 @@ class Rds(RdsAppInterface):
         """db_name"""
         return self.name
 
-    @property
-    def snapshot_restore_db_name(self) -> str | None:
-        """Return the RDS restore argument for engines that accept it."""
-        if not self.snapshot_identifier or not self.engine.lower().startswith((
-            "oracle-",
-            "sqlserver-",
-        )):
-            return None
-        db_name = (self.model_extra or {}).get("db_name")
-        return db_name if isinstance(db_name, str) and db_name.strip() else None
-
     @model_validator(mode="after")
     def az_belongs_to_region(self) -> Self:
         """Check if a the AZ belongs to a region"""
@@ -244,15 +233,10 @@ class Rds(RdsAppInterface):
         engine is not removed because it's needed in the plan validation.
         """
         if not (self.output_resource_db_name or "").strip():
-            self.output_resource_db_name = (
-                None
-                if self.is_read_replica
-                else self.snapshot_restore_db_name or self.name
-            )
+            self.output_resource_db_name = None if self.is_read_replica else self.name
             if self.snapshot_identifier and self.output_resource_db_name is None:
                 raise ValueError(
-                    "snapshot restores require name or output_resource_db_name "
-                    "(or db_name with an explicit Oracle or SQL Server engine)"
+                    "snapshot restores require name or output_resource_db_name"
                 )
 
         if self.is_read_replica or self.snapshot_identifier:
@@ -490,9 +474,7 @@ class TerraformModuleData(BaseModel):
         """The db_instance variable"""
         data = self.ai_input.data
         excluded = set()
-        if data.is_read_replica or (
-            data.snapshot_identifier and data.snapshot_restore_db_name is None
-        ):
+        if data.is_read_replica or data.snapshot_identifier:
             excluded.add("db_name")
         if data.snapshot_identifier and "engine" not in data.model_fields_set:
             excluded.add("engine")

@@ -73,9 +73,7 @@ For standalone instances and snapshot restores, ERv2 publishes `name` as
 value.
 
 For a snapshot restore, supply one of these fields with the database name in
-the snapshot. For Oracle or SQL Server snapshots, you can explicitly set the
-`engine` and supply `db_name` as the RDS restore argument. ERv2 publishes
-that name unless `output_resource_db_name` is set.
+the snapshot.
 
 Read replicas publish the provider-reported database name unless
 `output_resource_db_name` is set. Standalone instances also use the
