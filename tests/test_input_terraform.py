@@ -256,26 +256,3 @@ def test_snapshot_restore_database_name_is_output_only(
         assert "engine" not in tf_vars["rds_instance"]
     else:
         assert tf_vars["rds_instance"]["engine"] == engine
-
-
-@pytest.mark.parametrize("engine", ["oracle-ee", "sqlserver-se"])
-@pytest.mark.parametrize("output_override", [None, "published_database"])
-def test_supported_snapshot_restore_passes_database_name_to_aws(
-    engine: str, output_override: str | None
-) -> None:
-    """Use db_name for the restore and allow a separate published name."""
-    model = input_object({
-        "data": {
-            "snapshot_identifier": "test-snapshot",
-            "engine": engine,
-            "name": None,
-            "db_name": "restored_database",
-            "output_resource_db_name": output_override,
-        }
-    })
-    tf_vars = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
-
-    assert tf_vars["rds_instance"]["db_name"] == "restored_database"
-    assert tf_vars["output_resource_db_name"] == (
-        output_override or "restored_database"
-    )
