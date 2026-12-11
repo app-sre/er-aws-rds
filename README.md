@@ -68,16 +68,12 @@ export $(cat .env | xargs)
 
 ### Database name
 
-For standalone instances and snapshot restores, ERv2 publishes `name` as
-`db_name` by default. Set `output_resource_db_name` to override the published
-value.
+Set `output_resource_db_name` to override the published `db_name`. Without
+an override, standalone instances and read replicas publish the database name
+reported by RDS.
 
-For a snapshot restore, supply one of these fields with the database name in
-the snapshot.
-
-Read replicas publish the provider-reported database name unless
-`output_resource_db_name` is set. Standalone instances also use the
-provider-reported name when both `name` and the override are omitted.
+Snapshot restores use `name` as the default for `output_resource_db_name`.
+Supply one of these fields with the database name in the snapshot.
 
 ### Integration tests
 
