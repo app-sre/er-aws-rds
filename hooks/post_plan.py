@@ -115,11 +115,28 @@ class RDSPlanValidator:
             self.plan.resource_changes, "aws_db_parameter_group"
         )
 
-    def _validate_version_on_create(self) -> None:
-        """Validates the RDS instance desired version (new instance)"""
+    def _validate_engine_on_create(self) -> None:
+        """Validate the engine and version for creates and replacements."""
         for u in self.aws_db_instance_creations:
             if not u.change or not u.change.after:
                 continue
+            if self.input.data.snapshot_identifier:
+                if (
+                    Action.ActionDelete in u.change.actions
+                    and u.change.before
+                    and (current_engine := u.change.before.get("engine"))
+                    and (planned_engine := u.change.after.get("engine"))
+                    and current_engine != planned_engine
+                ):
+                    self.errors.append(
+                        f"Changing the engine from {current_engine} to {planned_engine} "
+                        "would replace the RDS instance. For an existing snapshot restore, "
+                        "omit engine or set it to match the current instance."
+                    )
+                    continue
+                if self.input.data.engine_version is None:
+                    # RDS inherits the version from the snapshot at restore time.
+                    continue
             engine = self.input.data.engine
             version = u.change.after["engine_version"]
             if not self.aws_api.is_rds_engine_version_available(
@@ -425,7 +442,7 @@ class RDSPlanValidator:
         """Validate method, return validation errors"""
         self.errors.clear()
         self._validate_password_reset_availability()
-        self._validate_version_on_create()
+        self._validate_engine_on_create()
         self._validate_version_upgrade()
         self._validate_region_change()
         self._validate_deletion_protection_not_enabled_on_destroy()

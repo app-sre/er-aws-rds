@@ -1,0 +1,32 @@
+name: rds-snapshot-restore-unset-engine
+description: Restore PostgreSQL from a snapshot and let RDS choose the snapshot engine.
+
+base_input: integration-tests/snapshot-restore/unset-engine.json
+
+steps:
+  - name: restore database with inferred engine
+    action: Apply
+    timeout_seconds: 3600
+    expect:
+      exit_code: 0
+      log_contains:
+        - "Apply complete!"
+        - 'db_name = "snapshot_database"'
+
+  - name: verify inferred engine steady state
+    action: Apply
+    dry_run: true
+    timeout_seconds: 3600
+    expect:
+      exit_code: 0
+      log_contains:
+        - "No changes."
+
+cleanup:
+  name: destroy inferred engine restore
+  action: Destroy
+  timeout_seconds: 3600
+  expect:
+    exit_code: 0
+    log_contains:
+      - "Destroy complete!"

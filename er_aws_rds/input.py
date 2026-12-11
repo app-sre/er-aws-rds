@@ -114,7 +114,7 @@ class RdsAppInterface(BaseModel):
     Terraform aws_db_instance object.
     """
 
-    # Name is deprecated. db_name is included as a computed_field
+    # Module input for the database name.
     name: str | None = Field(
         max_length=63, pattern=r"^[a-zA-Z][a-zA-Z0-9_]+$", exclude=True, default=None
     )
@@ -133,13 +133,19 @@ class RdsAppInterface(BaseModel):
         default=None, exclude=True
     )
     data_classification: DataClassification | None = Field(default=None, exclude=True)
-    # This value is use to override the db_name set in the outputs
+    # The name to publish in the db_name output.
     output_resource_db_name: str | None = Field(default=None, exclude=True)
     # Output_resource_name is redundant
     output_resource_name: str | None = Field(default=None, exclude=True)
     # output_prefix is not necessary since now each resources has it own state.
     output_prefix: str = Field(exclude=True)
     tags: dict[str, str] = Field(default_factory=dict, exclude=True)
+
+    @field_validator("output_resource_db_name")
+    @classmethod
+    def normalize_output_resource_db_name(cls, value: str | None) -> str | None:
+        """Treat a blank output override as unset."""
+        return value if value and value.strip() else None
 
 
 class Rds(RdsAppInterface):
@@ -232,7 +238,14 @@ class Rds(RdsAppInterface):
 
         engine is not removed because it's needed in the plan validation.
         """
-        if self.replica_source or self.replicate_source_db or self.snapshot_identifier:
+        if self.snapshot_identifier and self.output_resource_db_name is None:
+            if self.name is None:
+                raise ValueError(
+                    "snapshot restores require name or output_resource_db_name"
+                )
+            self.output_resource_db_name = self.name
+
+        if self.is_read_replica or self.snapshot_identifier:
             self.username = None
             self.password = None
             self.name = None
@@ -463,9 +476,15 @@ class TerraformModuleData(BaseModel):
     ai_input: AppInterfaceInput = Field(exclude=True)
 
     @computed_field
-    def rds_instance(self) -> Rds | None:
+    def rds_instance(self) -> dict[str, Any]:
         """The db_instance variable"""
-        return self.ai_input.data
+        data = self.ai_input.data
+        excluded = set()
+        if data.is_read_replica or data.snapshot_identifier:
+            excluded.add("db_name")
+        if data.snapshot_identifier and "engine" not in data.model_fields_set:
+            excluded.add("engine")
+        return data.model_dump(exclude=excluded, exclude_none=True)
 
     @computed_field
     def output_resource_db_name(self) -> str | None:

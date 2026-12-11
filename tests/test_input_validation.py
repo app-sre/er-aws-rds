@@ -9,7 +9,7 @@ from er_aws_rds.input import (
     ParameterGroup,
 )
 
-from .conftest import DEFAULT_PARAMETER_GROUP, DEFAULT_TARGET, input_data
+from .conftest import DEFAULT_PARAMETER_GROUP, DEFAULT_TARGET, input_data, input_object
 
 
 def test_parameter_value_as_string() -> None:
@@ -434,13 +434,42 @@ def test_allocated_storage_is_preserved_for_read_replicas(
 def test_allocated_storage_is_preserved_for_snapshot_restore() -> None:
     """Keep explicitly configured storage for snapshot restores."""
     model = AppInterfaceInput.model_validate(
-        input_data({"data": {"snapshot_identifier": "test-snapshot"}})
+        input_data({
+            "data": {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "restored_database",
+            }
+        })
     )
 
     assert model.data.allocated_storage == 20
     assert model.data.username is None
     assert model.data.password is None
     assert model.data.name is None
+
+
+@pytest.mark.parametrize(
+    "output_config",
+    [
+        pytest.param({}, id="omitted"),
+        pytest.param({"output_resource_db_name": None}, id="null"),
+        pytest.param({"output_resource_db_name": ""}, id="empty"),
+        pytest.param({"output_resource_db_name": "  "}, id="whitespace"),
+    ],
+)
+def test_snapshot_restore_requires_output_database_name(output_config: dict) -> None:
+    """Require a nonblank database name for the output of a snapshot restore."""
+    with pytest.raises(
+        ValidationError,
+        match="snapshot restores require name or output_resource_db_name",
+    ):
+        input_object({
+            "data": {
+                "snapshot_identifier": "test-snapshot",
+                "name": None,
+                **output_config,
+            }
+        })
 
 
 @pytest.mark.parametrize(
@@ -451,7 +480,10 @@ def test_allocated_storage_is_preserved_for_snapshot_restore() -> None:
             id="replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "restored_database",
+            },
             id="snapshot",
         ),
     ],
@@ -473,7 +505,10 @@ def test_null_allocated_storage_remains_unmanaged(source_config: dict) -> None:
             id="replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "restored_database",
+            },
             id="snapshot",
         ),
     ],

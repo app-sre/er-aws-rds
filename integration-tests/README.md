@@ -72,6 +72,31 @@ erv2-itest \
 Do not pass `--keep` to the cleanup command. Scenario logs and working
 directories are stored under `.erv2-itests/`.
 
+## PostgreSQL snapshot restores
+
+Run the source scenario in the test account. It creates a database named
+`snapshot_database`, deletes the source instance, and retains a final snapshot
+whose identifier is the printed run ID.
+
+```shell
+erv2-itest integration-tests/snapshot-restore/source.yaml
+```
+
+Pass that run ID to both restore scenarios. Each restores a separate instance,
+checks the published `db_name`, verifies a fresh plan has no changes, and
+deletes the restored instance. The restore fixtures specify the source tags
+because RDS copies them from the snapshot.
+
+```shell
+SNAPSHOT_ID="<source-run-id-from-output>"
+erv2-itest --run-id "$SNAPSHOT_ID" --output-dir .erv2-itests/snapshot-unset \
+  integration-tests/snapshot-restore/unset-engine.yaml
+erv2-itest --run-id "$SNAPSHOT_ID" --output-dir .erv2-itests/snapshot-explicit \
+  integration-tests/snapshot-restore/explicit-engine.yaml
+```
+
+After both cases finish, delete the test snapshot from RDS in `us-east-1`.
+
 ## Password reset during a storage update
 
 The primary-instance storage-guard scenario increases storage, then attempts a

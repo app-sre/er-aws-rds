@@ -66,6 +66,15 @@ Export to current shell
 export $(cat .env | xargs)
 ```
 
+### Database name
+
+Set `output_resource_db_name` to override the published `db_name`. Without
+an override, standalone instances and read replicas publish the database name
+reported by RDS.
+
+Snapshot restores use `name` as the default for `output_resource_db_name`.
+Supply one of these fields with the database name in the snapshot.
+
 ### Integration tests
 
 See [integration-tests/README.md](integration-tests/README.md) for scenario

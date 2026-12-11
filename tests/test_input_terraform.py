@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from er_aws_rds.input import AppInterfaceInput, TerraformModuleData
@@ -100,7 +102,10 @@ def test_parameter_groups_when_blue_green_deployment_has_duplicate() -> None:
             id="cross-region-replica",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "restored_database",
+            },
             id="snapshot-restore",
         ),
     ],
@@ -132,12 +137,16 @@ def test_allocated_storage_is_serialized_for_replica_and_snapshot(
         pytest.param(
             {
                 "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "restored_database",
                 "allocated_storage": None,
             },
             id="snapshot-null",
         ),
         pytest.param(
-            {"snapshot_identifier": "test-snapshot"},
+            {
+                "snapshot_identifier": "test-snapshot",
+                "output_resource_db_name": "restored_database",
+            },
             id="snapshot",
         ),
     ],
@@ -153,3 +162,102 @@ def test_unset_allocated_storage_is_omitted_from_terraform_serialization(
     tf_model = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
 
     assert "allocated_storage" not in tf_model["rds_instance"]
+
+
+@pytest.mark.parametrize(
+    ("instance_config", "resource_db_name"),
+    [
+        pytest.param({}, "configured_database", id="standalone"),
+        pytest.param(
+            {"replicate_source_db": "source", "db_name": "must_not_be_sent"},
+            None,
+            id="direct-replica",
+        ),
+        pytest.param(
+            {
+                "replica_source": {"identifier": "source", "region": "us-east-1"},
+                "db_name": "must_not_be_sent",
+            },
+            None,
+            id="replica-source",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("output_override", "expected_output"),
+    [
+        pytest.param(None, None, id="default"),
+        pytest.param("  ", None, id="blank-override"),
+        pytest.param("published_database", "published_database", id="override"),
+    ],
+)
+def test_database_name_is_published_for_standalone_instances_and_replicas(
+    instance_config: dict,
+    resource_db_name: str | None,
+    output_override: str | None,
+    expected_output: str | None,
+) -> None:
+    """Allow the provider-reported name when an output override is unset."""
+    model = input_object({
+        "data": {
+            "name": "configured_database",
+            "output_resource_db_name": output_override,
+            **instance_config,
+        }
+    })
+    tf_vars = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
+
+    assert tf_vars.get("output_resource_db_name") == expected_output
+    assert tf_vars["rds_instance"].get("db_name") == resource_db_name
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        pytest.param(None, id="unset-engine"),
+        pytest.param("postgres", id="explicit-engine"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("output_config", "expected_output"),
+    [
+        pytest.param({}, "legacy_name", id="name"),
+        pytest.param(
+            {"output_resource_db_name": "  "}, "legacy_name", id="blank-override"
+        ),
+        pytest.param(
+            {"output_resource_db_name": "restored_database"},
+            "restored_database",
+            id="override",
+        ),
+    ],
+)
+def test_snapshot_restore_database_name_is_output_only(
+    engine: str | None, output_config: dict[str, str], expected_output: str
+) -> None:
+    """Keep the restored database name out of the AWS resource arguments."""
+    source = input_data({
+        "data": {
+            "snapshot_identifier": "test-snapshot",
+            "db_name": "must_not_be_sent",
+            "name": "legacy_name",
+            **output_config,
+        }
+    })
+    if engine is None:
+        source["data"].pop("engine")
+    else:
+        source["data"]["engine"] = engine
+
+    model = AppInterfaceInput.model_validate(source)
+    tf_vars = json.loads(
+        TerraformModuleData(ai_input=model).model_dump_json(exclude_none=True)
+    )
+
+    assert "db_name" not in tf_vars["rds_instance"]
+    assert "output_resource_db_name" not in tf_vars["rds_instance"]
+    assert tf_vars["output_resource_db_name"] == expected_output
+    if engine is None:
+        assert "engine" not in tf_vars["rds_instance"]
+    else:
+        assert tf_vars["rds_instance"]["engine"] == engine
