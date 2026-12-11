@@ -1,6 +1,6 @@
 FROM quay.io/redhat-services-prod/app-sre-tenant/er-base-terraform-main/er-base-terraform-main:0.6.0-30@sha256:82e60a30b71b37762db00b6627734cb8651c65bea24560ded1459cf0e970c360 AS base
 # keep in sync with pyproject.toml
-LABEL konflux.additional-tags="0.13.4"
+LABEL konflux.additional-tags="0.13.5"
 COPY LICENSE /licenses/
 ENV TERRAFORM_MODULE_SRC_DIR="./module"
 
