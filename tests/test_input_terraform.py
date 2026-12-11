@@ -165,7 +165,7 @@ def test_unset_allocated_storage_is_omitted_from_terraform_serialization(
 
 
 @pytest.mark.parametrize(
-    ("instance_config", "default_output"),
+    ("instance_config", "resource_db_name"),
     [
         pytest.param({}, "configured_database", id="standalone"),
         pytest.param(
@@ -184,18 +184,20 @@ def test_unset_allocated_storage_is_omitted_from_terraform_serialization(
     ],
 )
 @pytest.mark.parametrize(
-    "output_override",
+    ("output_override", "expected_output"),
     [
-        pytest.param(None, id="default"),
-        pytest.param("published_database", id="override"),
+        pytest.param(None, None, id="default"),
+        pytest.param("  ", None, id="blank-override"),
+        pytest.param("published_database", "published_database", id="override"),
     ],
 )
 def test_database_name_is_published_for_standalone_instances_and_replicas(
     instance_config: dict,
-    default_output: str | None,
+    resource_db_name: str | None,
     output_override: str | None,
+    expected_output: str | None,
 ) -> None:
-    """Keep the inherited replica name unless an explicit override is supplied."""
+    """Allow the provider-reported name when an output override is unset."""
     model = input_object({
         "data": {
             "name": "configured_database",
@@ -205,8 +207,8 @@ def test_database_name_is_published_for_standalone_instances_and_replicas(
     })
     tf_vars = TerraformModuleData(ai_input=model).model_dump(exclude_none=True)
 
-    assert tf_vars.get("output_resource_db_name") == (output_override or default_output)
-    assert tf_vars["rds_instance"].get("db_name") == default_output
+    assert tf_vars.get("output_resource_db_name") == expected_output
+    assert tf_vars["rds_instance"].get("db_name") == resource_db_name
 
 
 @pytest.mark.parametrize(
@@ -220,6 +222,9 @@ def test_database_name_is_published_for_standalone_instances_and_replicas(
     ("output_config", "expected_output"),
     [
         pytest.param({}, "legacy_name", id="name"),
+        pytest.param(
+            {"output_resource_db_name": "  "}, "legacy_name", id="blank-override"
+        ),
         pytest.param(
             {"output_resource_db_name": "restored_database"},
             "restored_database",

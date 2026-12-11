@@ -141,6 +141,12 @@ class RdsAppInterface(BaseModel):
     output_prefix: str = Field(exclude=True)
     tags: dict[str, str] = Field(default_factory=dict, exclude=True)
 
+    @field_validator("output_resource_db_name")
+    @classmethod
+    def normalize_output_resource_db_name(cls, value: str | None) -> str | None:
+        """Treat a blank output override as unset."""
+        return value if value and value.strip() else None
+
 
 class Rds(RdsAppInterface):
     """RDS Input parameters
@@ -232,16 +238,12 @@ class Rds(RdsAppInterface):
 
         engine is not removed because it's needed in the plan validation.
         """
-        output_db_name = self.output_resource_db_name
-        if output_db_name is not None and not output_db_name.strip():
-            output_db_name = None
-        if output_db_name is None and not self.is_read_replica:
-            output_db_name = self.name
-        if self.snapshot_identifier and output_db_name is None:
-            raise ValueError(
-                "snapshot restores require name or output_resource_db_name"
-            )
-        self.output_resource_db_name = output_db_name
+        if self.snapshot_identifier and self.output_resource_db_name is None:
+            if self.name is None:
+                raise ValueError(
+                    "snapshot restores require name or output_resource_db_name"
+                )
+            self.output_resource_db_name = self.name
 
         if self.is_read_replica or self.snapshot_identifier:
             self.username = None
