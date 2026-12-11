@@ -232,12 +232,16 @@ class Rds(RdsAppInterface):
 
         engine is not removed because it's needed in the plan validation.
         """
-        if not (self.output_resource_db_name or "").strip():
-            self.output_resource_db_name = None if self.is_read_replica else self.name
-            if self.snapshot_identifier and self.output_resource_db_name is None:
-                raise ValueError(
-                    "snapshot restores require name or output_resource_db_name"
-                )
+        output_db_name = self.output_resource_db_name
+        if output_db_name is not None and not output_db_name.strip():
+            output_db_name = None
+        if output_db_name is None and not self.is_read_replica:
+            output_db_name = self.name
+        if self.snapshot_identifier and output_db_name is None:
+            raise ValueError(
+                "snapshot restores require name or output_resource_db_name"
+            )
+        self.output_resource_db_name = output_db_name
 
         if self.is_read_replica or self.snapshot_identifier:
             self.username = None
