@@ -70,6 +70,78 @@ def test_validate_desired_version(
     assert errors == expected_errors
 
 
+def test_validate_snapshot_restore_with_inherited_version(
+    new_instance_plan: dict[str, Any],
+    mock_aws_api: Mock,
+) -> None:
+    """Allow a restore when the snapshot supplies the engine version."""
+    change = new_instance_plan["resource_changes"][0]["change"]
+    del change["after"]["engine_version"]
+    change["after_unknown"] = {"engine_version": True}
+
+    app_input = input_object({
+        "data": {
+            "snapshot_identifier": "test-snapshot",
+            "output_resource_db_name": "snapshot_database",
+            "engine_version": None,
+        }
+    })
+    validator = RDSPlanValidator(Plan.model_validate(new_instance_plan), app_input)
+
+    assert validator.validate() == []
+    mock_aws_api.return_value.is_rds_engine_version_available.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("current_engine", "engine_version", "expected_errors"),
+    [
+        pytest.param(
+            "mysql",
+            None,
+            [
+                (
+                    "Changing the engine from mysql to postgres would replace the RDS "
+                    "instance. For an existing snapshot restore, omit engine or set it "
+                    "to match the current instance."
+                )
+            ],
+            id="different-engine",
+        ),
+        pytest.param("postgres", "16.1", [], id="same-engine"),
+    ],
+)
+def test_validate_snapshot_restore_engine_on_replacement(
+    new_instance_plan: dict[str, Any],
+    mock_aws_api: Mock,
+    current_engine: str,
+    engine_version: str | None,
+    expected_errors: list[str],
+) -> None:
+    """Block engine-driven replacements while allowing restores with the same engine."""
+    change = new_instance_plan["resource_changes"][0]["change"]
+    change["actions"] = [Action.ActionDelete, Action.ActionCreate]
+    change["before"] = {"engine": current_engine, "region": "us-east-1"}
+    mock_aws_api.return_value.is_rds_engine_version_available.return_value = True
+
+    app_input = input_object({
+        "data": {
+            "snapshot_identifier": "test-snapshot",
+            "name": "snapshot_database",
+            "engine": "postgres",
+            "engine_version": engine_version,
+        }
+    })
+    validator = RDSPlanValidator(Plan.model_validate(new_instance_plan), app_input)
+
+    assert validator.validate() == expected_errors
+    if expected_errors:
+        mock_aws_api.return_value.is_rds_engine_version_available.assert_not_called()
+    else:
+        mock_aws_api.return_value.is_rds_engine_version_available.assert_called_once_with(
+            engine="postgres", version="16.1"
+        )
+
+
 def test_validate_deletion_protection_not_enabled_on_destroy() -> None:
     """Test instance deletion protection is not set when destroying the instance"""
     plan = Plan.model_validate(

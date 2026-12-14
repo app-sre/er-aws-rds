@@ -1,0 +1,34 @@
+{
+  "data": {
+    "apply_immediately": true,
+    "auto_minor_version_upgrade": false,
+    "db_name": "snapshot_database",
+    "engine": "postgres",
+    "identifier": "{{run_id}}-restore-explicit",
+    "instance_class": "db.t4g.micro",
+    "name": "snapshot_database",
+    "output_prefix": "{{run_id}}-restore-explicit",
+    "region": "us-east-1",
+    "skip_final_snapshot": true,
+    "snapshot_identifier": "{{run_id}}",
+    "tags": {
+      "app": "example",
+      "managed_by_integration": "external_resources",
+      "service-phase": "dev"
+    }
+  },
+  "provision": {
+    "identifier": "{{run_id}}-restore-explicit",
+    "module_provision_data": {
+      "tf_state_bucket": "external-resources-terraform-state-dev",
+      "tf_state_key": "aws/app-int-example-01/rds/{{run_id}}-restore-explicit/terraform.tfstate",
+      "tf_state_region": "us-east-1"
+    },
+    "provider": "rds",
+    "provision_provider": "aws",
+    "provisioner": "app-int-example-01",
+    "target_cluster": "appint-ex-01",
+    "target_namespace": "example-rds-01",
+    "target_secret_name": "{{run_id}}-restore-explicit"
+  }
+}

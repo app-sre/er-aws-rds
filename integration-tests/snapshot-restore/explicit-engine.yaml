@@ -1,0 +1,44 @@
+name: rds-snapshot-restore-explicit-engine
+description: Restore PostgreSQL from a snapshot with the engine explicitly configured.
+
+base_input: integration-tests/snapshot-restore/explicit-engine.json
+
+steps:
+  - name: restore database with explicit engine
+    action: Apply
+    timeout_seconds: 3600
+    expect:
+      exit_code: 0
+      log_contains:
+        - "Apply complete!"
+        - 'db_name = "snapshot_database"'
+
+  - name: verify explicit engine steady state
+    action: Apply
+    dry_run: true
+    timeout_seconds: 3600
+    expect:
+      exit_code: 0
+      log_contains:
+        - "No changes."
+
+  - name: verify database name override takes precedence
+    input:
+      name: fallback_database
+      output_resource_db_name: snapshot_database
+    action: Apply
+    dry_run: true
+    timeout_seconds: 3600
+    expect:
+      exit_code: 0
+      log_contains:
+        - "No changes."
+
+cleanup:
+  name: destroy explicit engine restore
+  action: Destroy
+  timeout_seconds: 3600
+  expect:
+    exit_code: 0
+    log_contains:
+      - "Destroy complete!"
